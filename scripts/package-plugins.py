@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Package zero-build native plugins and the marketplace registry."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
@@ -11,6 +13,95 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 IGNORED = {"node_modules", "dist", ".git", "__pycache__"}
+
+CATEGORY_META = {
+    "all": {"name": "全部插件", "enName": "All Plugins", "icon": "Category2", "group": "all"},
+    "preview": {"name": "预览扩展", "enName": "Preview Plugins", "icon": "Layers", "group": "kind"},
+    "metadata": {"name": "元数据透视", "enName": "Metadata Plugins", "icon": "Sparkles", "group": "kind"},
+    "action": {"name": "快捷动作", "enName": "Actions", "icon": "Flash", "group": "kind"},
+    "resolver": {"name": "链接解析", "enName": "Resolvers", "icon": "Link", "group": "kind"},
+    "document": {"name": "文档与文本", "enName": "Documents", "icon": "DocumentText", "group": "subCategory"},
+    "media": {"name": "音视频与图像", "enName": "Media & Visual", "icon": "Music", "group": "subCategory"},
+    "code": {"name": "开发与代码", "enName": "Dev & Code", "icon": "Code2", "group": "subCategory"},
+    "data": {"name": "数据与表格", "enName": "Data & Tables", "icon": "Database", "group": "subCategory"},
+    "ai": {"name": "AI 创作", "enName": "AI & Creative", "icon": "WandSparkle", "group": "subCategory"},
+}
+
+DOCUMENT_EXTS = {"md", "markdown", "mdx", "txt", "pdf", "doc", "docx", "rtf", "epub"}
+MEDIA_EXTS = {
+    "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma",
+    "mp4", "mov", "mkv", "webm", "avi", "m4v", "flv", "ts",
+    "png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "ico", "avif",
+    "psd", "psb", "hsj", "ipv", "pntr", "glb", "gltf", "obj", "fbx",
+}
+CODE_EXTS = {"ts", "tsx", "js", "jsx", "py", "go", "rs", "java", "c", "cpp", "h", "css", "html", "sh", "yaml", "yml", "toml"}
+DATA_EXTS = {"json", "csv", "tsv", "xlsx", "xls", "sqlite", "db", "sql", "parquet", "xml"}
+
+
+def infer_sub_category(manifest: dict) -> str | None:
+    explicit = manifest.get("subCategory")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip().lower()
+    exts = {str(e).lower().lstrip(".") for e in (manifest.get("extensions") or [])}
+    mimes = [str(m).lower() for m in (manifest.get("mimePrefixes") or [])]
+    pid = str(manifest.get("id") or "").lower()
+    if any(k in pid for k in ("mage", "ai-", "prompt", "flow")):
+        return "ai"
+    if exts & DOCUMENT_EXTS or any(m.startswith("text/") for m in mimes):
+        return "document"
+    if exts & MEDIA_EXTS or any(m.startswith(("audio/", "video/", "image/", "model/")) for m in mimes):
+        return "media"
+    if exts & DATA_EXTS:
+        return "data"
+    if exts & CODE_EXTS:
+        return "code"
+    return None
+
+
+def build_categories(plugins: list[dict]) -> list[dict]:
+    counts: dict[str, int] = {}
+    for plugin in plugins:
+        kind = str(plugin.get("kind") or "").lower()
+        sub = str(plugin.get("subCategory") or "").lower()
+        if kind:
+            counts[kind] = counts.get(kind, 0) + 1
+        if sub:
+            counts[sub] = counts.get(sub, 0) + 1
+
+    ordered_ids = [
+        "all",
+        "preview",
+        "metadata",
+        "action",
+        "resolver",
+        "media",
+        "document",
+        "ai",
+        "code",
+        "data",
+    ]
+    for key in sorted(counts.keys()):
+        if key not in ordered_ids:
+            ordered_ids.append(key)
+
+    categories = []
+    for cat_id in ordered_ids:
+        count = len(plugins) if cat_id == "all" else counts.get(cat_id, 0)
+        if cat_id != "all" and count == 0:
+            continue
+        meta = CATEGORY_META.get(
+            cat_id,
+            {"name": cat_id.capitalize(), "enName": cat_id.capitalize(), "icon": "Box", "group": "subCategory"},
+        )
+        categories.append({
+            "id": cat_id,
+            "name": meta["name"],
+            "enName": meta["enName"],
+            "icon": meta["icon"],
+            "group": meta["group"],
+            "count": count,
+        })
+    return categories
 
 
 def package_plugins(source: Path, output: Path) -> None:
@@ -92,12 +183,22 @@ def package_plugins(source: Path, output: Path) -> None:
             for file in sorted(target.rglob("*")):
                 if file.is_file():
                     archive.write(file, file.relative_to(target).as_posix())
-        index.append({**manifest, "assetFileName": asset})
+        enriched = {
+            **manifest,
+            "category": manifest.get("category") or manifest.get("kind") or "action",
+            "assetFileName": asset,
+        }
+        inferred_sub = infer_sub_category(manifest)
+        if inferred_sub:
+            enriched["subCategory"] = inferred_sub
+        index.append(enriched)
         print(f"Packaged {asset}")
 
+    categories = build_categories(index)
     registry = {
         "schemaVersion": 1,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "categories": categories,
         "plugins": index,
     }
     (output / "registry.json").write_text(
