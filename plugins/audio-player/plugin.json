@@ -34,5 +34,6 @@
   "platforms": [
     "desktop",
     "mobile"
-  ]
+  ],
+  "cover": "cover.webp"
 }

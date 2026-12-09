@@ -30,9 +30,12 @@
   ],
   "builtin": false,
   "permissions": {
-    "assets": ["read"],
+    "assets": [
+      "read"
+    ],
     "network": [],
     "process": []
   },
-  "settings": []
+  "settings": [],
+  "cover": "cover.webp"
 }

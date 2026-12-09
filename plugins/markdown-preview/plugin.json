@@ -26,7 +26,9 @@
   ],
   "builtin": false,
   "permissions": {
-    "assets": ["read"],
+    "assets": [
+      "read"
+    ],
     "network": [],
     "process": []
   },
@@ -38,5 +40,6 @@
   "preview": {
     "renderer": "webview",
     "entry": "view.html"
-  }
+  },
+  "cover": "cover.webp"
 }

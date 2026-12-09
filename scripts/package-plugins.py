@@ -13,6 +13,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 IGNORED = {"node_modules", "dist", ".git", "__pycache__"}
+COVER_WIDTH = 1200
+COVER_HEIGHT = 675
+COVER_QUALITY = 82
 
 CATEGORY_META = {
     "all": {"name": "全部插件", "enName": "All Plugins", "icon": "Category2", "group": "all"},
@@ -104,6 +107,54 @@ def build_categories(plugins: list[dict]) -> list[dict]:
     return categories
 
 
+def process_cover(source_dir: Path, target_dir: Path, manifest: dict) -> str | None:
+    declared = manifest.get("cover")
+    cover_src: Path | None = None
+    if declared:
+        candidate = (source_dir / declared).resolve()
+        if not candidate.is_relative_to(source_dir.resolve()) or not candidate.is_file():
+            raise ValueError(f"{source_dir}: missing or unsafe cover image {declared}")
+        cover_src = candidate
+    else:
+        for fallback_name in ("cover.webp", "cover.png", "cover.jpg", "cover.jpeg"):
+            candidate = source_dir / fallback_name
+            if candidate.is_file():
+                cover_src = candidate
+                break
+
+    if cover_src is None:
+        return None
+
+    out_cover = target_dir / "cover.webp"
+    try:
+        from PIL import Image, ImageOps  # type: ignore
+
+        with Image.open(cover_src) as img:
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGB")
+            fitted = ImageOps.fit(img, (COVER_WIDTH, COVER_HEIGHT), method=Image.Resampling.LANCZOS)
+            fitted.save(out_cover, format="WEBP", quality=COVER_QUALITY, method=6)
+    except ImportError:
+        if cover_src.suffix.lower() != ".webp":
+            raise RuntimeError(
+                f"Pillow is required to convert {cover_src.name} to WebP. Install with: pip install pillow"
+            )
+        if cover_src.resolve() != out_cover.resolve():
+            shutil.copy2(cover_src, out_cover)
+
+    # Remove non-webp original cover copies from packaged output
+    for stale in ("cover.png", "cover.jpg", "cover.jpeg"):
+        stale_path = target_dir / stale
+        if stale_path.is_file():
+            stale_path.unlink()
+    if declared and declared != "cover.webp":
+        declared_copy = target_dir / declared
+        if declared_copy.is_file() and declared_copy.resolve() != out_cover.resolve():
+            declared_copy.unlink()
+
+    return "cover.webp"
+
+
 def package_plugins(source: Path, output: Path) -> None:
     manifests = []
     ids = set()
@@ -175,8 +226,15 @@ def package_plugins(source: Path, output: Path) -> None:
         )
         # Keep the legacy manifest endpoint usable while native installers use
         # plugin.json. Both files describe the same zero-build plugin.
+        packaged_manifest = {**manifest}
+        cover_rel = process_cover(path.parent, target, packaged_manifest)
+        if cover_rel:
+            packaged_manifest["cover"] = cover_rel
+        (target / "plugin.json").write_text(
+            json.dumps(packaged_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        )
         (target / "manifest.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+            json.dumps(packaged_manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
         )
         asset = f"{plugin_id}-v{manifest['version']}.zip"
         with ZipFile(releases / asset, "w", compression=ZIP_DEFLATED) as archive:
@@ -184,8 +242,8 @@ def package_plugins(source: Path, output: Path) -> None:
                 if file.is_file():
                     archive.write(file, file.relative_to(target).as_posix())
         enriched = {
-            **manifest,
-            "category": manifest.get("category") or manifest.get("kind") or "action",
+            **packaged_manifest,
+            "category": packaged_manifest.get("category") or packaged_manifest.get("kind") or "action",
             "assetFileName": asset,
         }
         inferred_sub = infer_sub_category(manifest)

@@ -20,5 +20,6 @@
   },
   "platforms": [
     "desktop"
-  ]
+  ],
+  "cover": "cover.webp"
 }

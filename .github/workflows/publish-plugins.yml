@@ -51,6 +51,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Python Packaging Dependencies
+        run: python3 -m pip install --quiet pillow
+
       - name: Install Dependencies
         run: pnpm install --no-frozen-lockfile
 

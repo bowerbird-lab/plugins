@@ -5,7 +5,9 @@
   "minAppVersion": "1.0.0",
   "kind": "metadata",
   "main": "index.js",
-  "hooks": ["inspect"],
+  "hooks": [
+    "inspect"
+  ],
   "description": "Inspects AI generation prompts and metadata in the declarative native inspector.",
   "author": "Bowerbird Team",
   "license": "MIT",
@@ -22,5 +24,6 @@
   "platforms": [
     "desktop",
     "mobile"
-  ]
+  ],
+  "cover": "cover.webp"
 }
