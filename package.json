@@ -15,7 +15,9 @@
   },
   "devDependencies": {
     "@bowerbird/plugin-sdk": "^2.1.0",
+    "@types/three": "^0.187.0",
     "esbuild": "^0.25.0",
+    "three": "^0.187.0",
     "typescript": "^5.2.2"
   }
 }

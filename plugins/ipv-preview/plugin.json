@@ -4,7 +4,6 @@
   "version": "1.0.0",
   "minAppVersion": "1.0.0",
   "kind": "preview",
-  "native": "ipv",
   "description": "Native ibisPaint (.ipv) artwork preview with zoom, pan and thumbnail generation.",
   "author": "Bowerbird Team",
   "license": "MIT",
@@ -22,6 +21,7 @@
   ],
   "builtin": false,
   "permissions": {
+    "assets": ["read"],
     "network": [],
     "process": []
   },

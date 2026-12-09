@@ -1,7 +1,7 @@
 {
   "id": "builtin.video",
   "name": "Video Player",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "minAppVersion": "1.0.0",
   "kind": "preview",
   "native": "video",
@@ -10,12 +10,9 @@
     "mobile"
   ],
   "preview": {
-    "renderer": "video",
-    "desktopRenderer": "video",
-    "mobileRenderer": "video",
-    "mobileFallback": "external"
+    "renderer": "video"
   },
-  "description": "Native video playback rendered by mygo/ui with ffmpeg frame decoding and mygo audio output.",
+  "description": "Native video playback rendered by NSGo with ffmpeg frame decoding and native audio output.",
   "author": "Bowerbird Team",
   "license": "MIT",
   "priority": 90,

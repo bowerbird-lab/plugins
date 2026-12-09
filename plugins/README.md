@@ -1,6 +1,6 @@
 # Official Bowerbird Plugins
 
-Bowerbird's desktop UI is completely native (`mygo/ui` + Go). Plugins are
+Bowerbird's desktop UI is completely native (NSGo + Go). Plugins are
 self-maintained packages that extend Bowerbird without coupling plugin logic
 into the host application:
 
