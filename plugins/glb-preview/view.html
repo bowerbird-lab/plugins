@@ -6,8 +6,7 @@
   <title>3D Model Preview</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --surface: rgba(24, 24, 27, 0.72);
+      --surface: rgba(24, 24, 27, 0.78);
       --text: #f4f4f5;
       --muted: #a1a1aa;
       --hairline: rgba(255, 255, 255, 0.12);
@@ -15,13 +14,15 @@
       --accent: #3b82f6;
       --on-accent: #ffffff;
     }
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: transparent;
+      background: transparent !important;
+      background-color: transparent !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       user-select: none;
     }
@@ -31,7 +32,26 @@
       width: 100%;
       height: 100%;
       display: block;
+      background: transparent;
     }
+    #drop-overlay {
+      position: fixed;
+      inset: 14px;
+      border-radius: 14px;
+      border: 2px dashed var(--accent);
+      background: var(--surface);
+      color: var(--text);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 500;
+      pointer-events: none;
+      z-index: 30;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    #drop-overlay.visible { display: flex; }
     #status {
       position: fixed;
       inset: 0;
@@ -43,6 +63,7 @@
       font-size: 13px;
       padding: 24px;
       text-align: center;
+      z-index: 10;
     }
     #status.hidden { display: none; }
     #hud {
@@ -53,15 +74,17 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       pointer-events: none;
+      z-index: 20;
     }
     .pill {
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 4px;
+      padding: 5px 8px;
       border-radius: 10px;
       background: var(--surface);
       border: 1px solid var(--hairline);
@@ -78,23 +101,342 @@
       font-size: 12px;
       padding: 4px 8px;
       border-radius: 6px;
+      transition: background 0.15s ease;
+      white-space: nowrap;
     }
     .btn:hover { background: var(--hover); }
     .btn.active {
       background: var(--accent);
       color: var(--on-accent);
     }
-    .meta { color: var(--muted); }
+    .meta {
+      color: var(--muted);
+      padding: 6px 10px;
+    }
+
+    .panel {
+      position: fixed;
+      right: 14px;
+      bottom: 58px;
+      width: 288px;
+      max-width: calc(100vw - 28px);
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      color: var(--text);
+      font-size: 12px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel.open { display: flex; }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .panel-link {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 11px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .panel-link:hover { background: var(--hover); }
+
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ctrl-label {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .ctrl-val {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .seg-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+    }
+    .seg-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .seg-btn {
+      cursor: pointer;
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--text);
+      font-size: 11px;
+      padding: 5px 4px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .seg-btn:hover { background: var(--hover); }
+    .seg-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 0;
+    }
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="color"] {
+      width: 26px;
+      height: 22px;
+      border: 1px solid var(--hairline);
+      border-radius: 5px;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid var(--hairline);
+      cursor: pointer;
+      padding: 0;
+    }
+    .swatch:hover { transform: scale(1.1); }
+
+    .tex-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+    .tex-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: var(--hover);
+      font-size: 11px;
+    }
+    .tex-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+    .tex-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
+    }
+    .tex-name {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tex-dim {
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .action-btn {
+      cursor: pointer;
+      border: 1px solid var(--hairline);
+      background: var(--hover);
+      color: var(--text);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      text-align: center;
+    }
+    .action-btn:hover { opacity: 0.9; }
+    .action-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .hidden-input { display: none; }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
+  <div id="drop-overlay">Drop image texture (.png / .jpg / .webp) or 3D model (.glb)</div>
   <div id="status">Loading 3D model…</div>
+
+  <div class="panel" id="panel-light" role="dialog" aria-label="Environment &amp; Lighting Settings">
+    <div class="panel-header">
+      <span>Environment &amp; Lighting</span>
+      <button class="panel-link" id="btn-light-reset" type="button">Reset</button>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row"><span class="ctrl-label">Environment Preset</span></div>
+      <div class="seg" id="env-presets">
+        <button class="seg-btn active" data-preset="studio" type="button">Studio</button>
+        <button class="seg-btn" data-preset="warm" type="button">Warm</button>
+        <button class="seg-btn" data-preset="cool" type="button">Cool</button>
+        <button class="seg-btn" data-preset="dark" type="button">Rim</button>
+        <button class="seg-btn" data-preset="none" type="button">None</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Ambient Intensity</span>
+        <span class="ctrl-val" id="val-ambient">0.70</span>
+      </div>
+      <input id="range-ambient" type="range" min="0" max="2.5" step="0.05" value="0.7" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Ambient Color</span>
+        <div class="color-row">
+          <button class="swatch" data-color="#ffffff" style="background:#ffffff" title="Neutral" type="button"></button>
+          <button class="swatch" data-color="#ffe6cc" style="background:#ffe6cc" title="Warm" type="button"></button>
+          <button class="swatch" data-color="#cce6ff" style="background:#cce6ff" title="Cool" type="button"></button>
+          <button class="swatch" data-color="#d8ccf8" style="background:#d8ccf8" title="Lavender" type="button"></button>
+          <input id="input-ambient-color" type="color" value="#ffffff" />
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Environment (IBL)</span>
+        <span class="ctrl-val" id="val-env">1.00</span>
+      </div>
+      <input id="range-env" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Environment Rotation</span>
+        <span class="ctrl-val" id="val-env-rot">0°</span>
+      </div>
+      <input id="range-env-rot" type="range" min="0" max="360" step="5" value="0" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Key Light Intensity</span>
+        <span class="ctrl-val" id="val-key">1.40</span>
+      </div>
+      <input id="range-key" type="range" min="0" max="3.0" step="0.05" value="1.4" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Key Light Angle</span>
+        <span class="ctrl-val" id="val-key-angle">45°</span>
+      </div>
+      <input id="range-key-angle" type="range" min="0" max="360" step="5" value="45" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Exposure</span>
+        <span class="ctrl-val" id="val-exposure">1.05</span>
+      </div>
+      <input id="range-exposure" type="range" min="0.3" max="2.5" step="0.05" value="1.05" />
+    </div>
+  </div>
+
+  <div class="panel" id="panel-tex" role="dialog" aria-label="Texture Rendering">
+    <div class="panel-header">
+      <span>Texture Rendering</span>
+      <button class="panel-link" id="btn-tex-restore" type="button">Restore</button>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row"><span class="ctrl-label">Render Mode</span></div>
+      <div class="seg-2" id="tex-modes">
+        <button class="seg-btn active" data-texmode="textured" type="button">Textured</button>
+        <button class="seg-btn" data-texmode="clay" type="button">Clay (Untextured)</button>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row">
+        <span class="ctrl-label">Model Textures</span>
+        <span class="ctrl-val" id="val-tex-count">0</span>
+      </div>
+      <div class="tex-list" id="tex-list"></div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row"><span class="ctrl-label">Custom Texture Override</span></div>
+      <div class="seg-2">
+        <button class="action-btn primary" id="btn-tex-upload" type="button">Load Image…</button>
+        <button class="seg-btn" id="btn-tex-flipy" type="button">Flip Y: Off</button>
+      </div>
+      <input class="hidden-input" id="input-tex-file" type="file" accept="image/*" />
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-row"><span class="ctrl-label">Texture Tiling</span></div>
+      <div class="seg-3" id="tex-tiling">
+        <button class="seg-btn active" data-repeat="1" type="button">1×</button>
+        <button class="seg-btn" data-repeat="2" type="button">2×</button>
+        <button class="seg-btn" data-repeat="4" type="button">4×</button>
+      </div>
+    </div>
+
+    <div class="hint">Tip: Drag &amp; drop an image (.png/.jpg/.webp) onto the viewport to apply it as a diffuse texture.</div>
+  </div>
+
   <div id="hud">
     <div class="pill meta" id="info">—</div>
     <div class="pill">
       <button class="btn active" id="btn-grid" type="button">Grid</button>
       <button class="btn" id="btn-wire" type="button">Wireframe</button>
+      <button class="btn" id="btn-tex" type="button">Texture</button>
+      <button class="btn" id="btn-light" type="button">Lighting</button>
       <button class="btn" id="btn-reset" type="button">Reset</button>
     </div>
   </div>

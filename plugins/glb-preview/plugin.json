@@ -1,7 +1,7 @@
 {
   "id": "official.glb-preview",
   "name": "3D Model Preview",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minAppVersion": "1.0.0",
   "kind": "preview",
   "platforms": [
@@ -12,7 +12,7 @@
     "renderer": "webview",
     "entry": "view.html"
   },
-  "description": "Render GLB and glTF 3D models with interactive orbit controls in an isolated transparent WebView.",
+  "description": "Render GLB and glTF 3D models with ambient/environment lighting controls, PBR & custom texture rendering, and orbit controls.",
   "author": "Bowerbird Team",
   "license": "MIT",
   "priority": 90,
